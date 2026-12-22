@@ -708,8 +708,10 @@ const BANK = [
 ];
 
 // ───────────────────────── 진행 방식 설정 ─────────────────────────
-const GOAL = 30;               // 이만큼 맞히면 끝
-const SHOW_CORRECT = false;    // true로 바꾸면 푸는 동안 "맞힌 문제 수"가 보임 (맞았는지 틀렸는지 알 수 있게 됨)
+const GOAL = 30;               // 이 점수 이상이 되면 끝
+const PLUS = 1;                // 맞히면 얻는 점수
+const MINUS = 0.1;             // 틀리면 깎이는 점수
+const SHOW_SCORE = false;      // true로 바꾸면 푸는 동안 "현재 점수"가 보임 (맞았는지 틀렸는지 알 수 있게 됨)
 
 const SEC = { A: "물질의 고유한 성질", B: "밀도", C: "녹는점과 끓는점", D: "용해도", E: "순물질과 혼합물",
               F: "밀도 차를 이용한 분리", G: "끓는점 차를 이용한 분리", H: "용해도 차를 이용한 분리", I: "다양한 방법으로 혼합물 분리하기" };
@@ -729,12 +731,15 @@ function newRound(prev) {
 }
 const newState = () => ({ order: newRound(-1), pos: 0, log: [], pick: null, text: "", startedAt: Date.now(), finishedAt: null });
 const correct = () => st.log.filter(x => x[1]).length;
-const finished = () => correct() >= GOAL;
+// 소수 계산 오차가 없도록 0.1점 단위의 정수로 계산
+const score10 = () => st.log.reduce((t, x) => t + (x[1] ? Math.round(PLUS * 10) : -Math.round(MINUS * 10)), 0);
+const scoreText = () => (score10() / 10).toFixed(1);
+const finished = () => score10() >= GOAL * 10;
 const curQ = () => BANK[st.order[st.pos]];
 
 // 진행 상황을 이 기기(브라우저)에 저장 → 새로고침해도 이어서 풀기
 // (교사용 초기화: 주소 끝에 ?reset 을 붙여 열면 처음부터 다시 시작)
-const SAVE_KEY = "quiz-1-matter-goal30-v1";
+const SAVE_KEY = "quiz-1-matter-score30-v1";
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) {} }
 function load() {
   try {
@@ -816,7 +821,7 @@ function render() {
     html += `<div class="sa"><input id="ans" type="text" placeholder="정답을 입력하세요" value="${esc(st.text).replace(/"/g, "&quot;")}" autocomplete="off"></div>`;
   }
   $("card").innerHTML = html;
-  $("info").textContent = `${n}번째 문제` + (SHOW_CORRECT ? ` · 맞힌 문제 ${correct()} / ${GOAL}` : ` · ${GOAL}문제를 맞히면 끝나요`);
+  $("info").textContent = `${n}번째 문제` + ` · 정답 +${PLUS}점, 오답 −${MINUS}점` + (SHOW_SCORE ? ` · 현재 ${scoreText()}점 / ${GOAL}점` : ` · ${GOAL}점이 되면 끝나요`);
   $("nav").hidden = false;
   $("go").disabled = !answered();
 
@@ -858,9 +863,9 @@ function renderResult() {
   st.log.forEach(([id, r]) => { const b = by[BANK[id].sec] = by[BANK[id].sec] || [0, 0]; b[0] += r; b[1]++; });
   $("nav").hidden = true;
   $("card").innerHTML = `<div class="result">
-      <h2>🎉 ${GOAL}문제를 맞혔어요!</h2>
-      <div class="score">${total}문제 중 ${ok}문제 정답</div>
-      <div class="when">정답률 ${Math.round(ok / total * 100)}% · 틀린 문제 ${total - ok}개 · ${when} · 📸 이 화면은 캡처할 수 있어요.</div>
+      <h2>🎉 문제를 모두 풀었어요!</h2>
+      <div class="score">푼 문제 수: ${total}문제</div>
+      <div class="when">맞힘 ${ok}개 · 틀림 ${total - ok}개 · 정답률 ${Math.round(ok / total * 100)}% · ${when} · 📸 이 화면은 캡처할 수 있어요.</div>
       <table class="tbl"><thead><tr><th>소단원</th><th>맞힘 / 푼 문제</th></tr></thead><tbody>
       ${Object.keys(SEC).filter(s => by[s]).map(s => `<tr><td>${SEC[s]}</td><td>${by[s][0]} / ${by[s][1]}</td></tr>`).join("")}
       </tbody></table></div>`;
