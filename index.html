@@ -49,8 +49,6 @@
   header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; flex: none; }
   header h1 { font-size: 1.3rem; margin: 0; }
   header .sub { color: var(--muted); font-size: 0.95rem; }
-  .progress { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin-bottom: 14px; flex: none; }
-  .progress > div { height: 100%; background: var(--accent); transition: width .25s; }
   .card {
     flex: 1 1 auto; min-height: 0; overflow: hidden auto;
     background: var(--card); border: 1px solid var(--line); border-radius: 16px;
@@ -74,10 +72,8 @@
     transition: border-color .15s, background .15s;
   }
   .opt:hover:not(:disabled) { border-color: var(--accent); }
-  .opt:disabled { cursor: default; }
+  .opt.sel { border-color: var(--accent); background: var(--ok-soft); }
   .opt .n { font-weight: 700; min-width: 1.6em; }
-  .opt.correct { border-color: var(--ok); background: var(--ok-soft); }
-  .opt.wrong { border-color: var(--bad); background: var(--bad-soft); }
   .sa { display: flex; gap: .5em; flex-wrap: wrap; }
   .sa input {
     flex: 1 1 260px; font: inherit; font-size: 1.1em; padding: .6em .9em; color: var(--text);
@@ -90,34 +86,16 @@
   }
   .card .btn { font-size: 1em; padding: .65em 1.1em; }
   .btn:disabled { opacity: .4; cursor: default; }
-  .feedback { margin-top: .9em; padding: .8em 1em; border-radius: 12px; display: none; font-size: 1.05em; }
-  .feedback.show { display: block; }
-  .feedback.ok { background: var(--ok-soft); border: 1px solid var(--ok); }
-  .feedback.bad { background: var(--bad-soft); border: 1px solid var(--bad); }
-  .feedback b.r { font-size: 1.1em; }
-  .nav { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 14px; flex: none; }
-  .dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-  .dot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: var(--card); color: var(--muted); font: inherit; font-size: .85rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
-  .dot.res { width: auto; padding: 0 12px; border-radius: 99px; }
-  .dot.cur { border-color: var(--accent); color: var(--accent); }
-  .dot.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
-  .dot.bad { background: var(--bad); border-color: var(--bad); color: #fff; }
-  .dot.retry { background: #e0952b; border-color: #e0952b; color: #fff; }
-  .dot.todo { opacity: .35; }
-  .lock { color: var(--muted); font-size: .9em; margin: .5em 0 0; }
+  .nav[hidden] { display: none; }
+  #info { color: var(--muted); font-size: .95rem; }
+  #go { flex: none; white-space: nowrap; }
+  .nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; flex: none; }
   .result h2 { margin: 0; }
   .result .top { display: flex; align-items: baseline; gap: 1em; flex-wrap: wrap; }
   .result .score { font-size: 2.4em; font-weight: 800; color: var(--accent); margin: .1em 0 .2em; }
   .result .when { color: var(--muted); font-size: .9em; margin-bottom: .6em; }
-  .rgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3em .8em; }
-  .ri { display: flex; gap: .5em; align-items: baseline; border-bottom: 1px solid var(--line); padding: .2em .2em; font-size: .9em; }
-  .ri .no { font-weight: 800; color: var(--accent); min-width: 1.6em; }
-  .ri .a { flex: 1; min-width: 0; }
-  .ri .m { white-space: nowrap; }
   @media (max-width: 560px) {
     .card { padding: 1em; }
-    .dot { width: 26px; height: 26px; font-size: .75rem; }
-    .rgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
   /* 화면 캡처 방지용 가림막 (문제 푸는 동안에만 작동) */
@@ -138,10 +116,10 @@
     <h1>❶ 물질의 특성 확인 문제</h1>
     <span class="sub">Ⅰ. 물질의 특성 – 1. 물질의 특성 · 2. 혼합물의 분리</span>
   </header>
-  <div class="progress"><div id="bar"></div></div>
   <div class="card" id="card"></div>
-  <div class="nav">
-    <div class="dots" id="dots"></div>
+  <div class="nav" id="nav">
+    <span id="info"></span>
+    <button class="btn" id="go" disabled>다음 문제 ▶</button>
   </div>
 </div>
 <div id="shield"><div>🔒 화면 캡처는 마지막 결과 화면에서만 할 수 있어요.<small>화면을 클릭하면 문제 풀기를 계속합니다.</small></div></div>
@@ -729,36 +707,35 @@ const BANK = [
     exp: "서로 잘 섞이는 액체 혼합물은 끓는점 차를 이용한 증류로 분리한다. 끓는점이 낮은 P가 먼저 끓어 나오므로 이 기체를 냉각하여 모은다." }
 ];
 
-// ───────────────────────── 30문항 무작위 출제 ─────────────────────────
-const PICK = 30;
+// ───────────────────────── 진행 방식 설정 ─────────────────────────
+const GOAL = 30;               // 이만큼 맞히면 끝
+const SHOW_CORRECT = false;    // true로 바꾸면 푸는 동안 "맞힌 문제 수"가 보임 (맞았는지 틀렸는지 알 수 있게 됨)
+
+const SEC = { A: "물질의 고유한 성질", B: "밀도", C: "녹는점과 끓는점", D: "용해도", E: "순물질과 혼합물",
+              F: "밀도 차를 이용한 분리", G: "끓는점 차를 이용한 분리", H: "용해도 차를 이용한 분리", I: "다양한 방법으로 혼합물 분리하기" };
+const NUM = ["①", "②", "③", "④", "⑤"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-// 소단원별 문항 수에 비례하여 뽑아서 모든 단원이 고르게 나오도록 한 뒤, 순서를 섞음
-function drawSet() {
-  const groups = {};
-  BANK.forEach((q, i) => (groups[q.sec] = groups[q.sec] || []).push(i));
-  const secs = Object.keys(groups);
-  const quota = secs.map(s => {
-    const exact = PICK * groups[s].length / BANK.length;
-    return { s, n: Math.floor(exact), r: exact - Math.floor(exact) };
-  });
-  let left = PICK - quota.reduce((t, x) => t + x.n, 0);
-  shuffle(quota.slice()).sort((a, b) => b.r - a.r).slice(0, left).forEach(x => x.n++);
-  const ids = [];
-  quota.forEach(x => ids.push(...shuffle(groups[x.s].slice()).slice(0, x.n)));
-  return shuffle(ids);
+// ───────────────────────── 출제 순서 ─────────────────────────
+// st.order: 이번 바퀴에 낼 문제 순서(100문항을 섞은 것), st.pos: 그중 몇 번째인지
+// st.log: 지금까지 푼 기록 [문제 번호, 맞힘(1)/틀림(0)]
+let st = null;
+function newRound(prev) {
+  const o = shuffle(BANK.map((_, i) => i));
+  if (o[0] === prev) o.push(o.shift());   // 바퀴가 바뀔 때 같은 문제가 연달아 나오지 않게
+  return o;
 }
+const newState = () => ({ order: newRound(-1), pos: 0, log: [], pick: null, text: "", startedAt: Date.now(), finishedAt: null });
+const correct = () => st.log.filter(x => x[1]).length;
+const finished = () => correct() >= GOAL;
+const curQ = () => BANK[st.order[st.pos]];
 
-const NUM = ["①", "②", "③", "④", "⑤"];
-const freshState = () => ({ solved: false, wrong: 0, picks: [], text: "", last: null });
-let ids, Q, state, cur = 0, finishedAt = null;
-
-// 뽑힌 문제·진행 상황을 이 기기(브라우저)에 저장 → 새로고침해도 같은 문제로 이어서 풀기
-// (교사용 초기화: 주소 끝에 ?reset 을 붙여 열면 새 문제 세트로 처음부터 다시 시작)
-const SAVE_KEY = "quiz-1-matter-v2";
-function save() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ids, cur, state, finishedAt })); } catch (e) {}
-}
+// 진행 상황을 이 기기(브라우저)에 저장 → 새로고침해도 이어서 풀기
+// (교사용 초기화: 주소 끝에 ?reset 을 붙여 열면 처음부터 다시 시작)
+const SAVE_KEY = "quiz-1-matter-goal30-v1";
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) {} }
 function load() {
   try {
     if (new URLSearchParams(location.search).has("reset")) {
@@ -766,50 +743,65 @@ function load() {
       history.replaceState(null, "", location.pathname);
     } else {
       const d = JSON.parse(localStorage.getItem(SAVE_KEY));
-      if (d && Array.isArray(d.ids) && d.ids.length === PICK && d.ids.every(i => BANK[i])
-          && Array.isArray(d.state) && d.state.length === PICK) {
-        ids = d.ids;
-        state = d.state.map(s => Object.assign(freshState(), s));
-        cur = Math.min(Math.max(0, d.cur | 0), PICK);
-        finishedAt = d.finishedAt || null;
-      }
+      if (d && Array.isArray(d.order) && d.order.length === BANK.length && d.order.every(i => BANK[i])
+          && Array.isArray(d.log) && d.log.every(x => BANK[x[0]]) && d.pos >= 0 && d.pos < BANK.length) st = d;
     }
   } catch (e) {}
-  if (!ids) { ids = drawSet(); state = ids.map(freshState); cur = 0; }
-  Q = ids.map(i => BANK[i]);
+  if (!st) st = newState();
 }
-load();
 
-const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const norm = s => s.replace(/\s+/g, "");
-
+// ───────────────────────── 단답형 채점 (한 번만 채점하므로 정확히) ─────────────────────────
+const ALSO = {   // 모범 답안 외에 정답으로 인정하는 표현
+  "양": ["물질의양"],
+  "용해": ["용해현상"],
+  "석출": ["석출현상"],
+  "증류": ["증류법"],
+  "재결정": ["재결정법"],
+  "염화 나트륨": ["염화나트륨(소금)", "소금(염화나트륨)", "nacl"]
+};
+const norm = s => String(s).normalize("NFKC").replace(/\s+/g, "").toLowerCase();
 function checkSA(q, text) {
-  const t = norm(text);
-  if (!t.length) return false;
-  if (!q.ordered) return q.keys.every(alts => alts.some(k => t.includes(norm(k))));
-  let p = 0;
-  for (const alts of q.keys) {
-    const hits = alts.map(k => t.indexOf(norm(k), p)).filter(i => i >= 0);
-    if (!hits.length) return false;
-    p = Math.min(...hits) + 1;
+  const t = norm(text).replace(/[.。!]+$/, "").replace(/(입니다|이에요|예요|이다)$/, "");
+  if (!t) return false;
+
+  // 숫자 답: 단위는 써도 되고 안 써도 됨. 식을 썼으면 = 뒤의 값으로 채점
+  const key = q.keys[0][0];
+  if (q.keys.length === 1 && /^[\d.]+$/.test(key)) {
+    const nums = t.split("=").pop().replace(/cm\^?3/g, "").replace(/(\d),(\d)/g, "$1.$2").match(/-?\d+(\.\d+)?/g);
+    return !!nums && nums.length === 1 && Number(nums[0]) === Number(key);
   }
-  return true;
+  // 용매·용질: "물, 설탕" / "용매: 물, 용질: 설탕" / "용질은 설탕, 용매는 물"
+  if (q.ordered) {
+    const [a, b] = q.keys.map(k => norm(k[0]));
+    const s = t.replace(/[^가-힣]/g, "");
+    if (s.includes("용매") && s.includes("용질"))
+      return new RegExp(`^(용매[는가]?${a}(이고|이며)?용질[은는이]?${b}|용질[은는이]?${b}(이고|이며)?용매[는가]?${a})$`).test(s);
+    return s === a + b;
+  }
+  // 두 가지를 모두 써야 하는 답: 순서는 상관없고 다른 말이 섞이면 오답
+  if (q.keys.length > 1) {
+    let rest = t;
+    for (const alts of q.keys) {
+      const hit = alts.map(norm).find(k => rest.includes(k));
+      if (!hit) return false;
+      rest = rest.replace(hit, "");
+    }
+    return /^[^가-힣a-z0-9]*(와|과|및|하고|,|그리고)?[^가-힣a-z0-9]*$/.test(rest);
+  }
+  if (key === "작") return /^작[가-힣]*$/.test(t) && !/[크큰커클]/.test(t);
+  return [...q.keys[0], q.display, ...(ALSO[q.display] || [])].map(norm).includes(t);
 }
+
+// ───────────────────────── 화면 ─────────────────────────
+const answered = () => curQ().type === "mc" ? st.pick !== null : norm(st.text) !== "";
 
 function render() {
-  if (cur === Q.length && !finishedAt) finishedAt = Date.now();
   save();
-  setProtect(cur < Q.length);
-  $("bar").style.width = ((cur + 1) / (Q.length + 1) * 100) + "%";
-  renderDots();
+  setProtect(!finished());
+  if (finished()) return renderResult();
 
-  if (cur === Q.length) return renderResult();
-
-  const q = Q[cur], s = state[cur];
-  const done = s.solved;
-  let html = `<p class="q"><span class="num">${cur + 1}.</span>${esc(q.q)}</p>`;
-
+  const q = curQ(), n = st.log.length + 1;
+  let html = `<p class="q"><span class="num">${n}.</span>${esc(q.q)}</p>`;
   if (q.table) {
     const [head, ...rows] = q.table;
     html += `<table class="tbl"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
@@ -817,99 +809,63 @@ function render() {
   }
   if (q.box) html += `<div class="bogi">${q.box.map(b => `<p>${esc(b)}</p>`).join("")}</div>`;
   if (q.bogi) html += `<div class="bogi"><div class="t">&lt;보기&gt;</div>${q.bogi.map(b => `<p>${esc(b)}</p>`).join("")}</div>`;
-
   if (q.type === "mc") {
-    html += `<div class="opts" id="opts">${q.opts.map((o, i) => {
-      let cls = "opt";
-      if (done && i === q.ans) cls += " correct";
-      else if (s.picks.includes(i)) cls += " wrong";
-      const off = done || s.picks.includes(i);
-      return `<button class="${cls}" data-i="${i}" ${off ? "disabled" : ""}><span class="n">${NUM[i]}</span><span>${esc(o)}</span></button>`;
-    }).join("")}</div>`;
+    html += `<div class="opts" id="opts">${q.opts.map((o, i) =>
+      `<button class="opt${st.pick === i ? " sel" : ""}" data-i="${i}"><span class="n">${NUM[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>`;
   } else {
-    html += `<div class="sa">
-        <input id="ans" type="text" placeholder="정답을 입력하세요" value="${esc(s.text)}" ${done ? "disabled" : ""} autocomplete="off">
-        <button class="btn" id="check" ${done ? "disabled" : ""}>제출</button>
-      </div>`;
+    html += `<div class="sa"><input id="ans" type="text" placeholder="정답을 입력하세요" value="${esc(st.text).replace(/"/g, "&quot;")}" autocomplete="off"></div>`;
   }
-
-  html += `<div class="feedback" id="fb"></div>`;
-  if (!done) html += `<p class="lock">🔒 정답을 맞혀야 다음 문제로 넘어갈 수 있어요.</p>`;
   $("card").innerHTML = html;
+  $("info").textContent = `${n}번째 문제` + (SHOW_CORRECT ? ` · 맞힌 문제 ${correct()} / ${GOAL}` : ` · ${GOAL}문제를 맞히면 끝나요`);
+  $("nav").hidden = false;
+  $("go").disabled = !answered();
 
   if (q.type === "mc") {
-    document.querySelectorAll(".opt:not(:disabled)").forEach(b => b.onclick = () => {
-      const i = +b.dataset.i;
-      if (i === q.ans) { s.solved = true; s.last = "ok"; }
-      else { s.picks.push(i); s.wrong++; s.last = "bad"; }
-      render();
+    document.querySelectorAll(".opt").forEach(b => b.onclick = () => {
+      st.pick = +b.dataset.i;
+      document.querySelectorAll(".opt").forEach(x => x.classList.toggle("sel", x === b));
+      $("go").disabled = false;
+      save();
     });
-  } else if (!done) {
+  } else {
     const inp = $("ans");
-    inp.oninput = () => s.text = inp.value;
-    inp.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.stopPropagation(); $("check").click(); } };
-    $("check").onclick = () => {
-      if (!norm(inp.value)) { inp.focus(); return; }
-      s.text = inp.value;
-      if (checkSA(q, s.text)) { s.solved = true; s.last = "ok"; }
-      else { s.wrong++; s.last = "bad"; }
-      render();
-    };
+    inp.oninput = () => { st.text = inp.value; $("go").disabled = !answered(); save(); };
     inp.focus();
-    if (s.last === "bad") inp.select();
   }
-
-  if (s.last) showFeedback(q, s);
   fit();
   $("card").scrollTop = 0;
-  if (s.last) $("fb").scrollIntoView({ block: "nearest" });
 }
 
-function showFeedback(q, s) {
-  const fb = $("fb");
-  if (s.solved) {
-    const answer = q.type === "mc" ? `${NUM[q.ans]} ${esc(q.opts[q.ans])}` : esc(q.display);
-    fb.className = "feedback show ok";
-    const label = cur === Q.length - 1 ? "결과 보기 ▶" : "다음 문제 ▶";
-    fb.innerHTML = `<b class="r">⭕ 정답입니다!</b><br>정답: <b>${answer}</b><br>해설: ${esc(q.exp)}
-      <div style="text-align:right;margin-top:.6em"><button class="btn" id="go">${label}</button></div>`;
-    $("go").onclick = () => { cur++; render(); };
-  } else {
-    fb.className = "feedback show bad";
-    fb.innerHTML = `<b class="r">❌ 틀렸어요. 다시 풀어 보세요.</b>`;
-  }
-}
-
-function renderDots() {
-  $("dots").innerHTML = Q.map((_, i) => {
-    const s = state[i];
-    let cls = "dot";
-    if (s.solved) cls += s.wrong === 0 ? " ok" : " retry";
-    else if (s.wrong > 0) cls += " bad";
-    if (i === cur) cls += " cur";
-    if (i > cur) cls += " todo";
-    return `<span class="${cls}">${i + 1}</span>`;
-  }).join("") + `<span class="dot res${cur === Q.length ? " cur" : " todo"}">결과</span>`;
+// 맞았는지 틀렸는지 알리지 않고 바로 다음 문제로
+function next() {
+  if (finished() || !answered()) return;
+  const id = st.order[st.pos], q = BANK[id];
+  const ok = q.type === "mc" ? st.pick === q.ans : checkSA(q, st.text);
+  st.log.push([id, ok ? 1 : 0]);
+  st.pick = null;
+  st.text = "";
+  if (finished()) st.finishedAt = Date.now();
+  else if (++st.pos >= st.order.length) { st.order = newRound(id); st.pos = 0; }   // 100문항을 다 쓰면 다시 섞기
+  render();
 }
 
 function renderResult() {
-  const ok = state.filter(s => s.wrong === 0).length;
-  const d = new Date(finishedAt || Date.now());
+  const total = st.log.length, ok = correct();
+  const d = new Date(st.finishedAt || Date.now());
   const p2 = n => String(n).padStart(2, "0");
   const when = `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. ${p2(d.getHours())}:${p2(d.getMinutes())} 완료`;
-  const cells = Q.map((q, i) => {
-    const w = state[i].wrong;
-    const mark = w === 0 ? "⭕" : `🔁${w}`;
-    const ans = q.type === "mc" ? NUM[q.ans] : q.display;
-    return `<div class="ri"><span class="no">${i + 1}</span><span class="a">${esc(ans)}</span><span class="m">${mark}</span></div>`;
-  }).join("");
+  const by = {};
+  st.log.forEach(([id, r]) => { const b = by[BANK[id].sec] = by[BANK[id].sec] || [0, 0]; b[0] += r; b[1]++; });
+  $("nav").hidden = true;
   $("card").innerHTML = `<div class="result">
-      <div class="top"><h2>결과 <small style="font-size:.55em;color:var(--muted);font-weight:500">한 번에 맞힌 문제 수</small></h2></div>
-      <div class="score">${ok} / ${Q.length}</div>
-      <div class="when">${when} · ⭕ 한 번에 맞힘 · 🔁n n번 틀린 뒤 맞힘 · 📸 이 화면은 캡처할 수 있어요.</div>
-      <div class="rgrid">${cells}</div>
-    </div>`;
+      <h2>🎉 ${GOAL}문제를 맞혔어요!</h2>
+      <div class="score">${total}문제 중 ${ok}문제 정답</div>
+      <div class="when">정답률 ${Math.round(ok / total * 100)}% · 틀린 문제 ${total - ok}개 · ${when} · 📸 이 화면은 캡처할 수 있어요.</div>
+      <table class="tbl"><thead><tr><th>소단원</th><th>맞힘 / 푼 문제</th></tr></thead><tbody>
+      ${Object.keys(SEC).filter(s => by[s]).map(s => `<tr><td>${SEC[s]}</td><td>${by[s][0]} / ${by[s][1]}</td></tr>`).join("")}
+      </tbody></table></div>`;
   fit();
+  $("card").scrollTop = 0;
 }
 
 function shrink(row) {
@@ -933,9 +889,11 @@ function fit() {
 }
 window.addEventListener("resize", fit);
 
+$("go").onclick = next;
 document.addEventListener("keydown", e => {
-  if (e.target.tagName === "INPUT") return;
-  if (e.key === "Enter" && !e.repeat && $("go")) { e.preventDefault(); $("go").click(); }
+  if (e.key !== "Enter" || e.isComposing || finished()) return;
+  e.preventDefault();
+  if (!e.repeat && !document.body.classList.contains("shielded")) next();
 });
 
 // ───────────────────────── 드래그·복사 금지 ─────────────────────────
@@ -955,7 +913,7 @@ function setProtect(on) {
   if (!on) document.body.classList.remove("shielded");
 }
 function shieldOn() { if (protect) document.body.classList.add("shielded"); }
-function shieldOff() { document.body.classList.remove("shielded"); if (cur < Q.length) fit(); }
+function shieldOff() { document.body.classList.remove("shielded"); fit(); }
 function wipeClipboard() {
   try { navigator.clipboard && navigator.clipboard.writeText(""); } catch (e) {}
 }
@@ -980,6 +938,7 @@ window.addEventListener("beforeprint", shieldOn);
 $("shield").addEventListener("click", shieldOff);
 window.addEventListener("focus", () => setTimeout(() => { if (document.hasFocus()) shieldOff(); }, 400));
 
+load();
 render();
 </script>
 </body>
